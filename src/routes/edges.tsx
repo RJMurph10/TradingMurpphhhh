@@ -20,6 +20,7 @@ import {
 } from "@/features/market/edges";
 import { Heading, LiveGate, LiveLabel, Panel, Stat, exportCsv } from "@/features/market/ui";
 import { pageHead } from "@/features/market/metadata";
+import { StockCell } from "@/features/market/logo";
 
 export const Route = createFileRoute("/edges")({
   head: () =>
@@ -196,8 +197,7 @@ function BoardPanel({
                 <tr key={r.ticker} className={r.flagged ? "" : "opacity-60"}>
                   <td>
                     <Link to="/research" search={{ ticker: r.ticker }}>
-                      <div className="stock-symbol">{r.ticker}</div>
-                      <div className="stock-name">{r.name}</div>
+                      <StockCell ticker={r.ticker} name={r.name} />
                     </Link>
                   </td>
                   <td>
@@ -472,7 +472,9 @@ function PicksPanel({ picks, onRemove }: { picks: PaperPick[]; onRemove: (id: st
                   return (
                     <tr key={p.id}>
                       <td className="text-muted-foreground">{pickTime(p.at)}</td>
-                      <td className="stock-symbol">{p.ticker}</td>
+                      <td>
+                        <StockCell ticker={p.ticker} size={20} />
+                      </td>
                       <td className={p.side === "up" ? "positive" : "negative"}>
                         {p.side === "up" ? "Up" : "Down"}
                       </td>

@@ -9,6 +9,7 @@ import type { Scored } from "./quant";
 import type { Live } from "./market.functions";
 import { SESSION_LABEL } from "./session";
 import { useMarket } from "./live";
+import { StockCell } from "./logo";
 
 export function Change({ value }: { value: number }) {
   return (
@@ -210,8 +211,7 @@ export function StockTable({ rows, action }: { rows: Scored[]; action?: (s: Scor
             <tr key={s.ticker}>
               <td>
                 <Link to="/research" search={{ ticker: s.ticker }}>
-                  <div className="stock-symbol">{s.ticker}</div>
-                  <div className="stock-name">{s.name}</div>
+                  <StockCell ticker={s.ticker} name={s.name} />
                 </Link>
               </td>
               <td className="text-right">

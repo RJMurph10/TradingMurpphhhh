@@ -130,6 +130,10 @@
 .stock-table tr:last-child td { border-bottom:0; }
 .stock-table td:not(:first-child) { font-family:var(--font-mono); }
 .stock-table tbody tr:hover { background:var(--secondary); }
+.stock-cell { display:flex; align-items:center; gap:10px; }
+.stock-logo { flex-shrink:0; display:inline-grid; place-items:center; border-radius:999px; object-fit:contain; background:#fff; padding:2px; box-shadow:0 0 0 1px var(--border); font-family:var(--font-mono); font-weight:600; letter-spacing:-.02em; line-height:1; }
+.stock-logo-letters { padding:0; }
+.ticker-tape span { align-items:center; } .ticker-tape .stock-logo { display:inline-grid; }
 .stock-symbol { font-weight:500; color:var(--foreground); } .stock-name { color:var(--muted-foreground); font-size:9px; margin-top:3px; }
 .table-scroll { overflow-x:auto; }
 .signal-pill { font:9px var(--font-sans); color:var(--positive); background:color-mix(in oklch,var(--positive) 10%,transparent); padding:3px 6px; border-radius:3px; }
