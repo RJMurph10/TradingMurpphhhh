@@ -9,6 +9,7 @@ import { dataOf, useHistory, useIntraday, useQuotes } from "@/features/market/li
 import { Heading, LiveLabel, LiveGate, Segments, Panel, Change, ExtLine, PriceChart, Stat } from "@/features/market/ui";
 import { pageHead } from "@/features/market/metadata";
 import { useResearch } from "@/features/collections/research-context";
+import { StockLogo } from "@/features/market/logo";
 
 export const Route = createFileRoute("/research")({
   validateSearch: (s: Record<string, unknown>): { ticker?: string } => (typeof s["ticker"] === "string" ? { ticker: s["ticker"] } : {}),
@@ -84,7 +85,7 @@ function Research() {
           ) : (
             <>
               <div className="flex gap-4 items-center mb-6">
-                <div className="size-12 bg-secondary rounded-md grid place-items-center font-mono text-primary">{ticker.slice(0, 2)}</div>
+                <StockLogo ticker={ticker} size={48} />
                 <div>
                   <h2 className="text-xl">{stock.name}</h2>
                   <p className="text-xs text-muted-foreground mt-1">

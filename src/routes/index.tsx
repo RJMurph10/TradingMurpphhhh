@@ -9,6 +9,7 @@ import type { Scored } from "@/features/market/quant";
 import { Heading, LiveLabel, LiveGate, Segments, Panel, Change, ExtLine, Sparkline, PriceChart, StockTable, ViewLink, exportCsv } from "@/features/market/ui";
 import { pageHead } from "@/features/market/metadata";
 import { useResearch } from "@/features/collections/research-context";
+import { StockLogo } from "@/features/market/logo";
 
 export const Route = createFileRoute("/")({
   head: () => pageHead("Market Overview", "Live US market indices, sector performance, breadth and quantitative opportunities in TradingMurpphhhh."),
@@ -83,7 +84,10 @@ function DashboardBody({ quotes }: { quotes: Scored[] }) {
           <Link key={ticker} to="/research" search={{ ticker }} className="index-card">
             <div className="index-label">
               <span>{tracks}</span>
-              <span className="font-mono text-[9px]">{ticker}</span>
+              <span className="flex items-center gap-1.5 font-mono text-[9px]">
+                <StockLogo ticker={ticker} size={16} />
+                {ticker}
+              </span>
             </div>
             <div className="index-value">{number(q.price)}</div>
             <div className="index-change">
@@ -268,7 +272,8 @@ function Radar({ quotes }: { quotes: Map<string, Scored> }) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-0">
           {rows.map((s) => (
             <Link key={s.ticker} to="/research" search={{ ticker: s.ticker }} className="px-5 pb-5 flex items-center justify-between gap-4">
-              <div>
+              <div className="flex items-center">
+                <StockLogo ticker={s.ticker} size={20} className="mr-2" />
                 <span className="text-xs font-medium">{s.ticker}</span>
                 <span className="ml-2 text-[10px] text-muted-foreground">${number(s.price)}</span>
                 <span className="ml-2 text-[10px]">
