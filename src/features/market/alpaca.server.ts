@@ -54,14 +54,11 @@ function keys() {
   return { "APCA-API-KEY-ID": id, "APCA-API-SECRET-KEY": secret };
 }
 
-async function get<T>(path: string, params: Record<string, string | undefined>, base = dataUrl()): Promise<T> {
+async function get<T>(path: string, params: Record<string, string | undefined>): Promise<T> {
   const qs = new URLSearchParams(
     Object.entries(params).filter((e): e is [string, string] => e[1] !== undefined),
   );
-  const res = await fetch(`${base}${path}?${qs}`, { headers: { ...keys(), accept: "application/json" } });
-  if (res.status === 429) {
-    throw new AlpacaError("unavailable", "Alpaca rate limit reached (too many requests). The job will continue on its next run.", 429);
-  }
+  const res = await fetch(`${dataUrl()}${path}?${qs}`, { headers: { ...keys(), accept: "application/json" } });
   if (res.status === 401) throw new AlpacaError("auth", "Alpaca didn't accept the API keys. Check both secrets in Lovable Cloud.");
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -229,14 +226,14 @@ export type AlpacaAsset = { symbol: string; name: string; exchange: string; stat
 export async function listAssets(): Promise<AlpacaAsset[]> {
   const params = { status: "active", asset_class: "us_equity" };
   const hosts = [serverEnv("ALPACA_TRADING_URL") ?? "https://paper-api.alpaca.markets", "https://api.alpaca.markets"];
-  let last: unknown;
   for (const host of hosts) {
-    try {
-      return await get<AlpacaAsset[]>("/v2/assets", params, host);
-    } catch (e) {
-      last = e;
-      if (!(e instanceof AlpacaError) || e.reason !== "auth") throw e;
-    }
+    const res = await fetch(`${host}/v2/assets?${new URLSearchParams(params)}`, {
+      headers: { ...keys(), accept: "application/json" },
+    });
+    // Paper keys only work on the paper host and live keys only on the live host: try the other one.
+    if (res.status === 401 || res.status === 403) continue;
+    if (!res.ok) throw new AlpacaError("unavailable", `Alpaca asset list returned ${res.status}`, res.status);
+    return (await res.json()) as AlpacaAsset[];
   }
-  throw last;
+  throw new AlpacaError("auth", "Alpaca didn't accept the API keys for the asset list.");
 }
