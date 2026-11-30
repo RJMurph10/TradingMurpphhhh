@@ -1,7 +1,17 @@
 // React hooks that keep live data fresh, like the gambling site's live scores: each one re-asks the server on a timer.
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getEdges, getHistory, getIntraday, getNews, getPickResults, getQuotes, type Live } from "./market.functions";
+import {
+  getCrypto,
+  getCryptoChart,
+  getEdges,
+  getHistory,
+  getIntraday,
+  getNews,
+  getPickResults,
+  getQuotes,
+  type Live,
+} from "./market.functions";
 import type { PaperPick } from "./edges";
 import { MARKET_SYMBOLS } from "./universe";
 
@@ -24,6 +34,30 @@ export function useQuotes(symbols: string[]) {
 
 /** Every ticker the dashboard, ticker tape and signals use. */
 export const useMarket = () => useQuotes(MARKET_SYMBOLS);
+
+/** How often crypto prices refresh. Crypto trades 24/7, so this keeps going nights, weekends and holidays. */
+export const CRYPTO_REFRESH_MS = 10_000;
+
+export function useCrypto() {
+  const fn = useServerFn(getCrypto);
+  return useQuery({
+    queryKey: ["crypto"],
+    queryFn: () => fn(),
+    refetchInterval: CRYPTO_REFRESH_MS,
+    staleTime: 5_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useCryptoChart(pair: string, range: "1D" | "1W" | "1M") {
+  const fn = useServerFn(getCryptoChart);
+  return useQuery({
+    queryKey: ["crypto-chart", pair, range],
+    queryFn: () => fn({ data: { pair, range } }),
+    refetchInterval: range === "1D" ? 20_000 : 60_000,
+    placeholderData: (prev) => prev,
+  });
+}
 
 export function useHistory(symbols: string[]) {
   const fn = useServerFn(getHistory);
