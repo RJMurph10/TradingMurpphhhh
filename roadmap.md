@@ -8,5 +8,6 @@
 - [x] Authentication and integrity tests (build, type check and 7 tests pass).
 - [x] Branding renamed from QuantEdge to TradingMurpphhhh.
 - [x] Live market data from Alpaca (free plan): real-time prices in pre-market, regular and after-hours sessions, two years of daily history, intraday charts and news. Sample data removed.
+- [x] Stage 0 of the AI platform plan: standard RSI (Wilder) and MACD (12, 26, 9), 1/3/6-month returns vs. SPY, trend strength, and a freshness label on every price.
 - [ ] Validate the prediction models against past data (out-of-sample testing).
 - [ ] Paper trading: place pretend orders through the Alpaca paper account.

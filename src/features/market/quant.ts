@@ -1,6 +1,8 @@
 // Research math on real daily closes: indicators, simple models, the signal score and backtests.
 import type { PricePoint, Quote } from "./quotes";
-import { isEarlyClose } from "./session";
+import { isEarlyClose, type Session } from "./session";
+import { macd as macdOf, relativeReturn, rsiWilder, trailingReturn, trendStrength } from "./indicators";
+import { freshnessOf, type Freshness } from "./freshness";
 
 export const mean = (a: number[]) => (a.length ? a.reduce((s, n) => s + n, 0) / a.length : 0);
 
@@ -14,18 +16,23 @@ export function indicators(history: PricePoint[]) {
     .slice(-15)
     .slice(1)
     .map((p, i) => p - (prices.slice(-15)[i] ?? p));
-  const gain = mean(changes.map((c) => Math.max(c, 0)));
-  const loss = mean(changes.map((c) => Math.max(-c, 0)));
   const ma = (n: number) => mean(prices.slice(-n));
   const std = Math.sqrt(mean(prices.slice(-20).map((p) => (p - ma(20)) ** 2)));
+  const m = macdOf(prices);
   return {
     last,
+    /** How many daily closes the numbers below are based on. A moving average needs at least its length. */
+    sessions: prices.length,
     ma20: ma(20),
     ma50: ma(50),
     ma100: ma(100),
     ma200: ma(200),
-    rsi: loss ? 100 - 100 / (1 + gain / loss) : gain ? 100 : 50,
-    macd: ma(12) - ma(26),
+    /** Standard 14-day RSI with Wilder's smoothing; 50 when there isn't enough history. */
+    rsi: rsiWilder(prices) ?? 50,
+    /** Standard MACD (12, 26, 9) from exponential averages; 0 when there isn't enough history. */
+    macd: m?.macd ?? 0,
+    macdSignal: m?.signal ?? 0,
+    macdHistogram: m?.histogram ?? 0,
     upper: ma(20) + 2 * std,
     lower: ma(20) - 2 * std,
     volatility: vol * 100,
@@ -84,6 +91,16 @@ export type Scored = Quote & {
   spark: number[];
   high52: number;
   low52: number;
+  /** Returns over about 1, 3 and 6 months (21, 63, 126 sessions); null without enough history. */
+  returns: { m1: number | null; m3: number | null; m6: number | null };
+  /** The same returns minus SPY's over the same sessions, in percentage points. */
+  vsMarket: { m1: number | null; m3: number | null; m6: number | null };
+  ma50: number | null;
+  ma200: number | null;
+  /** -100 (steady fall) to 100 (steady climb) over about 3 months; near 0 is choppy. */
+  trend: number | null;
+  /** How current the price is (live, delayed, last close, stale). */
+  freshness: Freshness;
 };
 
 const momentumOf = (h: PricePoint[]) => {
@@ -93,7 +110,12 @@ const momentumOf = (h: PricePoint[]) => {
 };
 
 /** Scores a stock 0–100 from momentum, strength versus SPY, unusual volume, trend and volatility. */
-export function scoreStock(quote: Quote, h: PricePoint[], benchmark: PricePoint[]): Scored {
+export function scoreStock(
+  quote: Quote,
+  h: PricePoint[],
+  benchmark: PricePoint[],
+  context?: { session: Session; now: Date; lastBarDate: string | null },
+): Scored {
   const x = indicators(h);
   const momentum = momentumOf(h);
   const relativeStrength = momentum - momentumOf(benchmark);
@@ -119,6 +141,13 @@ export function scoreStock(quote: Quote, h: PricePoint[], benchmark: PricePoint[
   );
   const explanation = `${momentum >= 0 ? "Positive" : "Negative"} 20-session momentum of ${momentum.toFixed(1)}%, ${relativeStrength >= 0 ? "outperforming" : "underperforming"} SPY (the S&P 500 fund) by ${Math.abs(relativeStrength).toFixed(1)} points. Volume is ${Math.abs(volumeAnomaly).toFixed(0)}% ${volumeAnomaly >= 0 ? "above" : "below"} its 20-session average; price is ${x.last > x.ma20 ? "above" : "below"} the 20-session average.`;
   const year = h.slice(-252).map((p) => p.price);
+  const closes = h.map((p) => p.price);
+  const bench = benchmark.map((p) => p.price);
+  const ret = (n: number) => trailingReturn(closes, n);
+  const rel = (n: number) => relativeReturn(closes, bench, n);
+  const session = context?.session ?? "closed";
+  const now = context?.now ?? new Date();
+  const lastBarDate = context?.lastBarDate ?? h.filter((p) => !p.partial).at(-1)?.date ?? null;
   return {
     ...quote,
     momentum,
@@ -132,6 +161,12 @@ export function scoreStock(quote: Quote, h: PricePoint[], benchmark: PricePoint[
     spark: h.slice(-30).map((p) => p.price),
     high52: year.length ? Math.max(...year) : quote.price,
     low52: year.length ? Math.min(...year) : quote.price,
+    returns: { m1: ret(21), m3: ret(63), m6: ret(126) },
+    vsMarket: { m1: rel(21), m3: rel(63), m6: rel(126) },
+    ma50: closes.length >= 50 ? x.ma50 : null,
+    ma200: closes.length >= 200 ? x.ma200 : null,
+    trend: trendStrength(closes),
+    freshness: freshnessOf(lastBarDate, quote.lastTradeAt, session, now),
   };
 }
 
