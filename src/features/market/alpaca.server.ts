@@ -54,11 +54,14 @@ function keys() {
   return { "APCA-API-KEY-ID": id, "APCA-API-SECRET-KEY": secret };
 }
 
-async function get<T>(path: string, params: Record<string, string | undefined>): Promise<T> {
+async function get<T>(path: string, params: Record<string, string | undefined>, base = dataUrl()): Promise<T> {
   const qs = new URLSearchParams(
     Object.entries(params).filter((e): e is [string, string] => e[1] !== undefined),
   );
-  const res = await fetch(`${dataUrl()}${path}?${qs}`, { headers: { ...keys(), accept: "application/json" } });
+  const res = await fetch(`${base}${path}?${qs}`, { headers: { ...keys(), accept: "application/json" } });
+  if (res.status === 429) {
+    throw new AlpacaError("unavailable", "Alpaca rate limit reached (too many requests). The job will continue on its next run.", 429);
+  }
   if (res.status === 401) throw new AlpacaError("auth", "Alpaca didn't accept the API keys. Check both secrets in Lovable Cloud.");
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -201,4 +204,39 @@ export async function latestNews(symbols?: string[]): Promise<NewsItem[]> {
     created_at,
     symbols: symbols ?? [],
   }));
+}
+
+/* ---------- for the stored-data jobs (src/features/data) ---------- */
+
+/** Daily bars from `start` (YYYY-MM-DD) to about 16 minutes ago, uncached, for the refresh job. */
+export async function dailyBarsSince(symbols: string[], start: string): Promise<Record<string, DailyBar[]>> {
+  const params = { symbols: [...new Set(symbols)].sort().join(","), timeframe: "1Day", start: `${start}T00:00:00Z`, adjustment: "all" };
+  let raw: Record<string, RawBar[]>;
+  try {
+    raw = await barsPaged({ ...params, end: new Date(Date.now() - 16 * 60_000).toISOString(), feed: "sip" });
+  } catch (e) {
+    if (!(e instanceof AlpacaError) || (e.status !== 403 && e.status !== 422)) throw e;
+    raw = await barsPaged({ ...params, feed: "iex" });
+  }
+  return Object.fromEntries(
+    Object.entries(raw).map(([s, list]) => [s, list.map((b) => ({ date: etDate(b.t), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }))]),
+  );
+}
+
+export type AlpacaAsset = { symbol: string; name: string; exchange: string; status: string; tradable: boolean; class: string };
+
+/** Every active, tradable US stock and ETF Alpaca lists. Uses the paper trading host, which accepts paper keys. */
+export async function listAssets(): Promise<AlpacaAsset[]> {
+  const params = { status: "active", asset_class: "us_equity" };
+  const hosts = [serverEnv("ALPACA_TRADING_URL") ?? "https://paper-api.alpaca.markets", "https://api.alpaca.markets"];
+  let last: unknown;
+  for (const host of hosts) {
+    try {
+      return await get<AlpacaAsset[]>("/v2/assets", params, host);
+    } catch (e) {
+      last = e;
+      if (!(e instanceof AlpacaError) || e.reason !== "auth") throw e;
+    }
+  }
+  throw last;
 }

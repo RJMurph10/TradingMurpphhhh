@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BacktestingRouteImport } from './routes/backtesting'
+import { Route as DataHealthRouteImport } from './routes/data-health'
 import { Route as EdgesRouteImport } from './routes/edges'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as PredictionsRouteImport } from './routes/predictions'
@@ -18,6 +19,7 @@ import { Route as ResearchRouteImport } from './routes/research'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignalsRouteImport } from './routes/signals'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
+import { Route as ApiJobsMarketDataRouteImport } from './routes/api/jobs/market-data'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -27,6 +29,11 @@ const IndexRoute = IndexRouteImport.update({
 const BacktestingRoute = BacktestingRouteImport.update({
   id: '/backtesting',
   path: '/backtesting',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DataHealthRoute = DataHealthRouteImport.update({
+  id: '/data-health',
+  path: '/data-health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EdgesRoute = EdgesRouteImport.update({
@@ -64,10 +71,16 @@ const WatchlistRoute = WatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiJobsMarketDataRoute = ApiJobsMarketDataRouteImport.update({
+  id: '/api/jobs/market-data',
+  path: '/api/jobs/market-data',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
+  '/data-health': typeof DataHealthRoute
   '/edges': typeof EdgesRoute
   '/portfolio': typeof PortfolioRoute
   '/predictions': typeof PredictionsRoute
@@ -75,10 +88,12 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signals': typeof SignalsRoute
   '/watchlist': typeof WatchlistRoute
+  '/api/jobs/market-data': typeof ApiJobsMarketDataRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
+  '/data-health': typeof DataHealthRoute
   '/edges': typeof EdgesRoute
   '/portfolio': typeof PortfolioRoute
   '/predictions': typeof PredictionsRoute
@@ -86,11 +101,13 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signals': typeof SignalsRoute
   '/watchlist': typeof WatchlistRoute
+  '/api/jobs/market-data': typeof ApiJobsMarketDataRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
+  '/data-health': typeof DataHealthRoute
   '/edges': typeof EdgesRoute
   '/portfolio': typeof PortfolioRoute
   '/predictions': typeof PredictionsRoute
@@ -98,12 +115,14 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signals': typeof SignalsRoute
   '/watchlist': typeof WatchlistRoute
+  '/api/jobs/market-data': typeof ApiJobsMarketDataRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/backtesting'
+    | '/data-health'
     | '/edges'
     | '/portfolio'
     | '/predictions'
@@ -111,10 +130,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signals'
     | '/watchlist'
+    | '/api/jobs/market-data'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/backtesting'
+    | '/data-health'
     | '/edges'
     | '/portfolio'
     | '/predictions'
@@ -122,10 +143,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signals'
     | '/watchlist'
+    | '/api/jobs/market-data'
   id:
     | '__root__'
     | '/'
     | '/backtesting'
+    | '/data-health'
     | '/edges'
     | '/portfolio'
     | '/predictions'
@@ -133,11 +156,13 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signals'
     | '/watchlist'
+    | '/api/jobs/market-data'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BacktestingRoute: typeof BacktestingRoute
+  DataHealthRoute: typeof DataHealthRoute
   EdgesRoute: typeof EdgesRoute
   PortfolioRoute: typeof PortfolioRoute
   PredictionsRoute: typeof PredictionsRoute
@@ -145,6 +170,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignalsRoute: typeof SignalsRoute
   WatchlistRoute: typeof WatchlistRoute
+  ApiJobsMarketDataRoute: typeof ApiJobsMarketDataRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -161,6 +187,13 @@ declare module '@tanstack/react-router' {
       path: '/backtesting'
       fullPath: '/backtesting'
       preLoaderRoute: typeof BacktestingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/data-health': {
+      id: '/data-health'
+      path: '/data-health'
+      fullPath: '/data-health'
+      preLoaderRoute: typeof DataHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/edges': {
@@ -212,12 +245,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/jobs/market-data': {
+      id: '/api/jobs/market-data'
+      path: '/api/jobs/market-data'
+      fullPath: '/api/jobs/market-data'
+      preLoaderRoute: typeof ApiJobsMarketDataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BacktestingRoute: BacktestingRoute,
+  DataHealthRoute: DataHealthRoute,
   EdgesRoute: EdgesRoute,
   PortfolioRoute: PortfolioRoute,
   PredictionsRoute: PredictionsRoute,
@@ -225,6 +266,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignalsRoute: SignalsRoute,
   WatchlistRoute: WatchlistRoute,
+  ApiJobsMarketDataRoute: ApiJobsMarketDataRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
