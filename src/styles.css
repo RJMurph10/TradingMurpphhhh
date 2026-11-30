@@ -193,3 +193,33 @@
 .edge-table td { vertical-align:top; }
 @media(max-width:1100px) { .edge-map { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:700px) { .edge-map { grid-template-columns:1fr; gap:10px; } .edge-reasons { min-width:260px; } }
+
+/* Market hours badge and lesson */
+.session-regular { --session: var(--positive); }
+.session-pre, .session-post { --session: var(--warning); }
+.session-overnight { --session: var(--chart-secondary); }
+.session-closed { --session: var(--muted-foreground); }
+.market-badge { display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; border-radius:999px; border:1px solid color-mix(in oklch,var(--session) 35%,var(--border)); background:color-mix(in oklch,var(--session) 10%,var(--card)); color:var(--foreground); font-size:11px; white-space:nowrap; }
+.market-badge:hover { border-color:var(--session); }
+.market-badge-prefix { color:var(--muted-foreground); }
+.market-badge-dot, .session-dot { width:7px; height:7px; border-radius:50%; background:var(--session); margin-right:3px; flex-shrink:0; }
+.session-regular .market-badge-dot { animation: live-pulse 2s ease-in-out infinite; }
+.session-now { display:flex; align-items:center; gap:14px; flex-wrap:wrap; border:1px solid color-mix(in oklch,var(--session) 35%,var(--border)); background:color-mix(in oklch,var(--session) 8%,var(--card)); border-radius:6px; padding:16px 18px; margin-bottom:22px; }
+.session-now strong { font-size:20px; font-weight:500; }
+.session-now p { margin:0; font-size:12px; color:var(--muted-foreground); line-height:1.6; flex-basis:100%; }
+.session-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px; margin-bottom:22px; }
+.session-card { border:1px solid var(--border); border-radius:6px; padding:16px; background:var(--card); }
+.session-card[aria-current=true] { border-color:var(--session); }
+.session-card h3 { display:flex; align-items:center; gap:6px; font-size:14px; font-weight:500; margin:0 0 4px; }
+.session-card .session-hours { font-family:var(--font-mono); font-size:11px; color:var(--muted-foreground); margin-bottom:10px; }
+.session-card p { font-size:12px; line-height:1.65; color:var(--muted-foreground); margin:0 0 8px; }
+.session-card p b { color:var(--foreground); font-weight:500; }
+.lesson-body { padding:0 20px 20px; font-size:12.5px; line-height:1.7; color:var(--muted-foreground); }
+.lesson-body p { margin:0 0 10px; }
+.lesson-body b { color:var(--foreground); font-weight:500; }
+.lesson-body ul { margin:0 0 10px; padding-left:18px; list-style:disc; }
+.closure-list { list-style:none!important; padding:0!important; }
+.closure-list li { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--border); }
+.closure-list li span:last-child { font-family:var(--font-mono); font-size:11px; }
+@media(min-width:1500px) { .session-grid { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+@media(max-width:700px) { .market-badge-prefix { display:none; } .market-badge { padding:0 8px; } }

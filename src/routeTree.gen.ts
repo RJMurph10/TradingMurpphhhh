@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BacktestingRouteImport } from './routes/backtesting'
 import { Route as EdgesRouteImport } from './routes/edges'
+import { Route as MarketHoursRouteImport } from './routes/market-hours'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as PredictionsRouteImport } from './routes/predictions'
 import { Route as ResearchRouteImport } from './routes/research'
@@ -32,6 +33,11 @@ const BacktestingRoute = BacktestingRouteImport.update({
 const EdgesRoute = EdgesRouteImport.update({
   id: '/edges',
   path: '/edges',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketHoursRoute = MarketHoursRouteImport.update({
+  id: '/market-hours',
+  path: '/market-hours',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortfolioRoute = PortfolioRouteImport.update({
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
   '/edges': typeof EdgesRoute
+  '/market-hours': typeof MarketHoursRoute
   '/portfolio': typeof PortfolioRoute
   '/predictions': typeof PredictionsRoute
   '/research': typeof ResearchRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
   '/edges': typeof EdgesRoute
+  '/market-hours': typeof MarketHoursRoute
   '/portfolio': typeof PortfolioRoute
   '/predictions': typeof PredictionsRoute
   '/research': typeof ResearchRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
   '/edges': typeof EdgesRoute
+  '/market-hours': typeof MarketHoursRoute
   '/portfolio': typeof PortfolioRoute
   '/predictions': typeof PredictionsRoute
   '/research': typeof ResearchRoute
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/'
     | '/backtesting'
     | '/edges'
+    | '/market-hours'
     | '/portfolio'
     | '/predictions'
     | '/research'
@@ -116,6 +126,7 @@ export interface FileRouteTypes {
     | '/'
     | '/backtesting'
     | '/edges'
+    | '/market-hours'
     | '/portfolio'
     | '/predictions'
     | '/research'
@@ -127,6 +138,7 @@ export interface FileRouteTypes {
     | '/'
     | '/backtesting'
     | '/edges'
+    | '/market-hours'
     | '/portfolio'
     | '/predictions'
     | '/research'
@@ -139,6 +151,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BacktestingRoute: typeof BacktestingRoute
   EdgesRoute: typeof EdgesRoute
+  MarketHoursRoute: typeof MarketHoursRoute
   PortfolioRoute: typeof PortfolioRoute
   PredictionsRoute: typeof PredictionsRoute
   ResearchRoute: typeof ResearchRoute
@@ -168,6 +181,13 @@ declare module '@tanstack/react-router' {
       path: '/edges'
       fullPath: '/edges'
       preLoaderRoute: typeof EdgesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/market-hours': {
+      id: '/market-hours'
+      path: '/market-hours'
+      fullPath: '/market-hours'
+      preLoaderRoute: typeof MarketHoursRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portfolio': {
@@ -219,6 +239,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BacktestingRoute: BacktestingRoute,
   EdgesRoute: EdgesRoute,
+  MarketHoursRoute: MarketHoursRoute,
   PortfolioRoute: PortfolioRoute,
   PredictionsRoute: PredictionsRoute,
   ResearchRoute: ResearchRoute,
