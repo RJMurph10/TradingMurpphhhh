@@ -67,7 +67,9 @@ export const getQuotes = createServerFn({ method: "GET" })
       return symbols.flatMap((s) => {
         const bars = daily[s] ?? [];
         const quote = summarize(s, bars, trades[s] ?? null, session, now);
-        return quote ? [scoreStock(quote, closesToPoints(bars, quote, session, now), benchmark)] : [];
+        if (!quote) return [];
+        const context = { session, now, lastBarDate: bars.at(-1)?.date ?? null };
+        return [scoreStock(quote, closesToPoints(bars, quote, session, now), benchmark, context)];
       });
     }),
   );

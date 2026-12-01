@@ -14,16 +14,23 @@ export const SESSION_LABEL: Record<Session, string> = {
 };
 
 /** NYSE full-day holidays. Update once a year from nyse.com/markets/hours-calendars. */
-const HOLIDAYS = new Set([
-  "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19",
-  "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
-  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18",
-  "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
-  "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19", "2028-07-04",
-  "2028-09-04", "2028-11-23", "2028-12-25",
-]);
+export const HOLIDAY_NAMES: Record<string, string> = {
+  "2026-01-01": "New Year's Day", "2026-01-19": "Martin Luther King Jr. Day", "2026-02-16": "Presidents' Day",
+  "2026-04-03": "Good Friday", "2026-05-25": "Memorial Day", "2026-06-19": "Juneteenth",
+  "2026-07-03": "Independence Day (observed)", "2026-09-07": "Labor Day", "2026-11-26": "Thanksgiving",
+  "2026-12-25": "Christmas",
+  "2027-01-01": "New Year's Day", "2027-01-18": "Martin Luther King Jr. Day", "2027-02-15": "Presidents' Day",
+  "2027-03-26": "Good Friday", "2027-05-31": "Memorial Day", "2027-06-18": "Juneteenth (observed)",
+  "2027-07-05": "Independence Day (observed)", "2027-09-06": "Labor Day", "2027-11-25": "Thanksgiving",
+  "2027-12-24": "Christmas (observed)",
+  "2028-01-17": "Martin Luther King Jr. Day", "2028-02-21": "Presidents' Day", "2028-04-14": "Good Friday",
+  "2028-05-29": "Memorial Day", "2028-06-19": "Juneteenth", "2028-07-04": "Independence Day",
+  "2028-09-04": "Labor Day", "2028-11-23": "Thanksgiving", "2028-12-25": "Christmas",
+};
+const HOLIDAYS = new Set(Object.keys(HOLIDAY_NAMES));
 /** Days the regular session ends at 1:00 PM. */
-const EARLY_CLOSE = new Set(["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"]);
+export const EARLY_CLOSE_DAYS = ["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"];
+const EARLY_CLOSE = new Set(EARLY_CLOSE_DAYS);
 
 const etParts = (d: Date) => {
   const p: Record<string, string> = Object.fromEntries(
@@ -92,4 +99,68 @@ export function closeInstant(date: string) {
 export function inRegularHours(iso: string) {
   const { date, minutes } = etParts(new Date(iso));
   return isTradingDay(date) && minutes >= 9 * 60 + 30 && minutes < closeMinutes(date);
+}
+
+// ---------------------------------------------------------------------------
+// The status badge. Same hours as above, plus the overnight session that many
+// brokers (Robinhood, Schwab, Interactive Brokers) now offer: 8 PM – 4 AM ET,
+// Sunday night through Thursday night, bridging one trading day to the next.
+// The live prices in this app come from IEX, which does not trade overnight, so
+// marketSession() above still calls overnight "closed" for the data code.
+
+export type ClockSession = Session | "overnight";
+
+export const CLOCK_LABEL: Record<ClockSession, string> = {
+  pre: "Pre-market",
+  regular: "Open",
+  post: "After-hours",
+  overnight: "Overnight",
+  closed: "Closed",
+};
+
+const addDays = (date: string, n: number) => {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+export function clockSession(now: Date = new Date()): ClockSession {
+  const { date, minutes } = etParts(now);
+  const s = marketSession(now);
+  if (s !== "closed") return s;
+  if (minutes < 4 * 60 && isTradingDay(date)) return "overnight";
+  if (minutes >= 20 * 60 && isTradingDay(addDays(date, 1))) return "overnight";
+  return "closed";
+}
+
+/** When the badge next changes, and to what. Every boundary falls on the hour or half hour. */
+export function nextClockChange(now: Date = new Date()): { at: Date; to: ClockSession } | null {
+  const current = clockSession(now);
+  const step = 30 * 60 * 1000;
+  let t = Math.floor(now.getTime() / step) * step + step;
+  for (let i = 0; i < 48 * 8; i++, t += step) {
+    const to = clockSession(new Date(t));
+    if (to !== current) return { at: new Date(t), to };
+  }
+  return null;
+}
+
+/** "9:30 AM" or "Mon 9:30 AM" (when not today), in New York time. */
+export function etClock(at: Date, now: Date = new Date()) {
+  const time = at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  if (etDate(at) === etDate(now)) return time;
+  const day = at.toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" });
+  return `${day} ${time}`;
+}
+
+/** Upcoming full-day closures and early closes, from today on. */
+export function upcomingClosures(now: Date = new Date(), count = 6) {
+  const today = etDate(now);
+  return [
+    ...Object.entries(HOLIDAY_NAMES).map(([date, name]) => ({ date, name, early: false })),
+    ...EARLY_CLOSE_DAYS.map((date) => ({ date, name: "Closes early at 1 PM", early: true })),
+  ]
+    .filter((h) => h.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, count);
 }
