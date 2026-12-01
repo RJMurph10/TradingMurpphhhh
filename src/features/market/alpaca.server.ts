@@ -202,3 +202,38 @@ export async function latestNews(symbols?: string[]): Promise<NewsItem[]> {
     symbols: symbols ?? [],
   }));
 }
+
+/* ---------- for the stored-data jobs (src/features/data) ---------- */
+
+/** Daily bars from `start` (YYYY-MM-DD) to about 16 minutes ago, uncached, for the refresh job. */
+export async function dailyBarsSince(symbols: string[], start: string): Promise<Record<string, DailyBar[]>> {
+  const params = { symbols: [...new Set(symbols)].sort().join(","), timeframe: "1Day", start: `${start}T00:00:00Z`, adjustment: "all" };
+  let raw: Record<string, RawBar[]>;
+  try {
+    raw = await barsPaged({ ...params, end: new Date(Date.now() - 16 * 60_000).toISOString(), feed: "sip" });
+  } catch (e) {
+    if (!(e instanceof AlpacaError) || (e.status !== 403 && e.status !== 422)) throw e;
+    raw = await barsPaged({ ...params, feed: "iex" });
+  }
+  return Object.fromEntries(
+    Object.entries(raw).map(([s, list]) => [s, list.map((b) => ({ date: etDate(b.t), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }))]),
+  );
+}
+
+export type AlpacaAsset = { symbol: string; name: string; exchange: string; status: string; tradable: boolean; class: string };
+
+/** Every active, tradable US stock and ETF Alpaca lists. Uses the paper trading host, which accepts paper keys. */
+export async function listAssets(): Promise<AlpacaAsset[]> {
+  const params = { status: "active", asset_class: "us_equity" };
+  const hosts = [serverEnv("ALPACA_TRADING_URL") ?? "https://paper-api.alpaca.markets", "https://api.alpaca.markets"];
+  for (const host of hosts) {
+    const res = await fetch(`${host}/v2/assets?${new URLSearchParams(params)}`, {
+      headers: { ...keys(), accept: "application/json" },
+    });
+    // Paper keys only work on the paper host and live keys only on the live host: try the other one.
+    if (res.status === 401 || res.status === 403) continue;
+    if (!res.ok) throw new AlpacaError("unavailable", `Alpaca asset list returned ${res.status}`, res.status);
+    return (await res.json()) as AlpacaAsset[];
+  }
+  throw new AlpacaError("auth", "Alpaca didn't accept the API keys for the asset list.");
+}

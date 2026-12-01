@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Search, Plus, Check, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { money, number, shares } from "@/features/market/format";
+import { money, number, percent, shares } from "@/features/market/format";
+import { FRESHNESS_LABEL } from "@/features/market/freshness";
 import { PICKER_SYMBOLS, isTicker } from "@/features/market/universe";
 import { indicators } from "@/features/market/quant";
 import { dataOf, useHistory, useIntraday, useQuotes } from "@/features/market/live";
@@ -16,6 +17,10 @@ export const Route = createFileRoute("/research")({
   head: () => pageHead("Stock Research", "Live prices, price history, moving averages, RSI, MACD and volatility for any US stock in TradingMurpphhhh."),
   component: Research,
 });
+
+/** Shown instead of a number computed from too little history. */
+const SHORT = "Not enough history";
+const pct = (v: number | null) => (v === null ? "—" : percent(v));
 
 const SESSIONS: Record<string, number> = { "1M": 21, "3M": 63, "6M": 126, "1Y": 252, "2Y": 504 };
 
@@ -41,6 +46,7 @@ function Research() {
   const histories = dataOf(historyQ.data);
   const history = histories?.[ticker] ?? [];
   const x = indicators(history);
+  const avg = (n: number, v: number) => (x.sessions >= n ? money(v) : SHORT);
   const data = history.slice(-(SESSIONS[period] ?? 252));
   const other = compare ? (histories?.[compare] ?? []) : [];
   const otherByDate = new Map(other.map((p) => [p.date, p.price]));
@@ -98,6 +104,9 @@ function Research() {
                     <Change value={stock.change} />
                   </div>
                   <ExtLine quote={stock} />
+                  <div className={`text-[10px] mt-1 ${stock.freshness.status === "stale" || stock.freshness.status === "missing" ? "negative" : "text-muted-foreground"}`} title={stock.freshness.note}>
+                    {FRESHNESS_LABEL[stock.freshness.status]} · {stock.freshness.note}
+                  </div>
                 </div>
               </div>
               <div className="stat-grid">
@@ -145,12 +154,15 @@ function Research() {
                       </thead>
                       <tbody>
                         {[
-                          ["20-day moving average", money(x.ma20), x.last > x.ma20 ? "Price above its 1-month average" : "Price below its 1-month average"],
-                          ["50-day moving average", money(x.ma50), "Intermediate trend"],
-                          ["100-day moving average", money(x.ma100), "Longer-term trend"],
-                          ["200-day moving average", money(x.ma200), x.last > x.ma200 ? "Above the long-term baseline" : "Below the long-term baseline"],
-                          ["RSI (14)", number(x.rsi), x.rsi > 70 ? "Overbought: rose fast, may cool off" : x.rsi < 30 ? "Oversold: fell fast, may bounce" : "Neutral range"],
-                          ["MACD (simple)", number(x.macd), x.macd >= 0 ? "Short-term momentum up" : "Short-term momentum down"],
+                          ["20-day moving average", avg(20, x.ma20), x.last > x.ma20 ? "Price above its 1-month average" : "Price below its 1-month average"],
+                          ["50-day moving average", avg(50, x.ma50), "Intermediate trend"],
+                          ["100-day moving average", avg(100, x.ma100), "Longer-term trend"],
+                          ["200-day moving average", avg(200, x.ma200), x.last > x.ma200 ? "Above the long-term baseline" : "Below the long-term baseline"],
+                          ["RSI (14, Wilder)", x.sessions > 14 ? number(x.rsi) : SHORT, x.rsi > 70 ? "Overbought: rose fast, may cool off" : x.rsi < 30 ? "Oversold: fell fast, may bounce" : "Neutral range"],
+                          ["MACD (12, 26, 9)", x.sessions >= 34 ? `${number(x.macd)} · signal ${number(x.macdSignal)}` : SHORT, x.macdHistogram >= 0 ? "Above its signal line: momentum improving" : "Below its signal line: momentum fading"],
+                          ["Return 1 / 3 / 6 months", `${pct(stock.returns.m1)} / ${pct(stock.returns.m3)} / ${pct(stock.returns.m6)}`, "Price change over about 21, 63 and 126 trading days"],
+                          ["vs. S&P 500 (SPY)", `${pct(stock.vsMarket.m1)} / ${pct(stock.vsMarket.m3)} / ${pct(stock.vsMarket.m6)}`, "Same periods, minus SPY's return: positive means it beat the market"],
+                          ["Trend strength (3 months)", stock.trend === null ? SHORT : number(stock.trend), "-100 steady fall, 0 choppy, +100 steady climb"],
                           ["Bollinger Bands", `${money(x.lower)} – ${money(x.upper)}`, "Typical 20-day price range"],
                           ["Average daily move", money(x.atr), "Typical close-to-close swing"],
                           ["Annualized volatility", `${number(x.volatility)}%`, "How bumpy the ride has been"],
