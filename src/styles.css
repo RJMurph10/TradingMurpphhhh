@@ -168,6 +168,12 @@
 .model p { font-size:11px; color:var(--muted-foreground); line-height:1.7; margin-top:12px; }
 .model input { width:100%; padding:0; margin:15px 0 5px; accent-color:var(--primary); }
 .notice { font-size:11px; color:var(--warning); border-left:2px solid var(--warning); padding:10px 14px; margin-bottom:22px; background:color-mix(in oklch,var(--warning) 4%,var(--background)); line-height:1.6; }
+.crypto-primer { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; }
+.crypto-primer h3 { font-size:12px; font-weight:600; margin-bottom:6px; }
+.crypto-primer p { font-size:11px; line-height:1.7; color:var(--muted-foreground); }
+@media (max-width: 900px) { .crypto-primer { grid-template-columns:1fr; gap:14px; } }
+button.index-card { font:inherit; color:inherit; cursor:pointer; }
+button.index-card[aria-pressed="true"] { border-color:color-mix(in oklch,var(--primary) 45%,var(--border)); }
 .empty { padding:50px 20px; text-align:center; color:var(--muted-foreground); font-size:13px; }
 .modal-backdrop { position:fixed; inset:0; background:oklch(0 0 0 / .7); z-index:100; display:grid; place-items:center; padding:20px; }
 .modal { width:100%; max-width:420px; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:26px; box-shadow:var(--shadow-panel); }

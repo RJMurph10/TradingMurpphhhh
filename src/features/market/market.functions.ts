@@ -1,7 +1,17 @@
 // Server functions the pages call for live market data. They run on the server, so the Alpaca keys stay secret.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { AlpacaError, dailyBars, intradayBars, latestNews, latestTrades, type NewsItem } from "./alpaca.server";
+import {
+  AlpacaError,
+  cryptoBars,
+  cryptoLatestTrades,
+  dailyBars,
+  intradayBars,
+  latestNews,
+  latestTrades,
+  type NewsItem,
+} from "./alpaca.server";
+import { COINS, isCoinPair, summarizeCoin, type CryptoQuote } from "./crypto";
 import { closesToPoints, summarize, type DailyBar, type PricePoint } from "./quotes";
 import { scoreStock, type Scored } from "./quant";
 import { etDate, marketSession, type Session } from "./session";
@@ -88,6 +98,38 @@ export const getIntraday = createServerFn({ method: "GET" })
   )
   .handler(({ data }) =>
     live<PricePoint[]>(async () => (isTicker(data.symbol) ? intradayBars(data.symbol, data.range) : [])),
+  );
+
+/** Live prices for the tracked coins. Crypto never closes, so these keep changing day and night. */
+export const getCrypto = createServerFn({ method: "GET" }).handler(() =>
+  live<CryptoQuote[]>(async (_session, now) => {
+    const pairs = COINS.map((c) => c.pair);
+    const [hourly, trades] = await Promise.all([cryptoBars(pairs, "1W"), cryptoLatestTrades(pairs)]);
+    return COINS.flatMap((c) => summarizeCoin(c, hourly[c.pair] ?? [], trades[c.pair] ?? null, now) ?? []);
+  }),
+);
+
+/** One coin's price path: every 5 minutes for a day, hourly for a week, or every 4 hours for a month. */
+export const getCryptoChart = createServerFn({ method: "GET" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ pair: z.string().transform((s) => s.toUpperCase()), range: z.enum(["1D", "1W", "1M"]) })
+      .parse(data),
+  )
+  .handler(({ data }) =>
+    live<PricePoint[]>(async () => {
+      if (!isCoinPair(data.pair)) return [];
+      const [bars, trades] = await Promise.all([
+        cryptoBars([data.pair], data.range),
+        cryptoLatestTrades([data.pair]),
+      ]);
+      const points = (bars[data.pair] ?? []).map((b) => ({ date: b.t, price: b.c, benchmark: 0, volume: b.v }));
+      const trade = trades[data.pair];
+      // End the line at the latest trade, so the chart is as live as the price above it.
+      if (trade && (!points.length || trade.t > points.at(-1)!.date))
+        points.push({ date: trade.t, price: trade.p, benchmark: 0, volume: 0 });
+      return points;
+    }),
   );
 
 /** Recent market headlines (Benzinga, via Alpaca). */

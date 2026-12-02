@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BacktestingRouteImport } from './routes/backtesting'
+import { Route as CryptoRouteImport } from './routes/crypto'
 import { Route as DataHealthRouteImport } from './routes/data-health'
 import { Route as EdgesRouteImport } from './routes/edges'
 import { Route as MarketHoursRouteImport } from './routes/market-hours'
@@ -30,6 +31,11 @@ const IndexRoute = IndexRouteImport.update({
 const BacktestingRoute = BacktestingRouteImport.update({
   id: '/backtesting',
   path: '/backtesting',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CryptoRoute = CryptoRouteImport.update({
+  id: '/crypto',
+  path: '/crypto',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DataHealthRoute = DataHealthRouteImport.update({
@@ -86,6 +92,7 @@ const ApiJobsMarketDataRoute = ApiJobsMarketDataRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
+  '/crypto': typeof CryptoRoute
   '/data-health': typeof DataHealthRoute
   '/edges': typeof EdgesRoute
   '/market-hours': typeof MarketHoursRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
+  '/crypto': typeof CryptoRoute
   '/data-health': typeof DataHealthRoute
   '/edges': typeof EdgesRoute
   '/market-hours': typeof MarketHoursRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/backtesting': typeof BacktestingRoute
+  '/crypto': typeof CryptoRoute
   '/data-health': typeof DataHealthRoute
   '/edges': typeof EdgesRoute
   '/market-hours': typeof MarketHoursRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/backtesting'
+    | '/crypto'
     | '/data-health'
     | '/edges'
     | '/market-hours'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/backtesting'
+    | '/crypto'
     | '/data-health'
     | '/edges'
     | '/market-hours'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/backtesting'
+    | '/crypto'
     | '/data-health'
     | '/edges'
     | '/market-hours'
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BacktestingRoute: typeof BacktestingRoute
+  CryptoRoute: typeof CryptoRoute
   DataHealthRoute: typeof DataHealthRoute
   EdgesRoute: typeof EdgesRoute
   MarketHoursRoute: typeof MarketHoursRoute
@@ -200,6 +213,13 @@ declare module '@tanstack/react-router' {
       path: '/backtesting'
       fullPath: '/backtesting'
       preLoaderRoute: typeof BacktestingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/crypto': {
+      id: '/crypto'
+      path: '/crypto'
+      fullPath: '/crypto'
+      preLoaderRoute: typeof CryptoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/data-health': {
@@ -278,6 +298,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BacktestingRoute: BacktestingRoute,
+  CryptoRoute: CryptoRoute,
   DataHealthRoute: DataHealthRoute,
   EdgesRoute: EdgesRoute,
   MarketHoursRoute: MarketHoursRoute,

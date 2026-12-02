@@ -8,6 +8,7 @@
 import { serverEnv, serverEnvNames } from "@/lib/server-env";
 import { etDate } from "./session";
 import type { DailyBar, PricePoint, Trade } from "./quotes";
+import type { CryptoBar, CryptoTrade } from "./crypto";
 
 const DATA_URL = "https://data.alpaca.markets";
 /** Optional override, only for pointing local development at a test server. */
@@ -54,11 +55,25 @@ function keys() {
   return { "APCA-API-KEY-ID": id, "APCA-API-SECRET-KEY": secret };
 }
 
-async function get<T>(path: string, params: Record<string, string | undefined>): Promise<T> {
+/** Keys when they are set, or no keys (crypto prices are public and work without an account). */
+function keysIfSet(): Record<string, string> {
+  try {
+    return keys();
+  } catch {
+    return {};
+  }
+}
+
+async function get<T>(
+  path: string,
+  params: Record<string, string | undefined>,
+  auth: "required" | "optional" = "required",
+): Promise<T> {
   const qs = new URLSearchParams(
     Object.entries(params).filter((e): e is [string, string] => e[1] !== undefined),
   );
-  const res = await fetch(`${dataUrl()}${path}?${qs}`, { headers: { ...keys(), accept: "application/json" } });
+  const headers = auth === "required" ? keys() : keysIfSet();
+  const res = await fetch(`${dataUrl()}${path}?${qs}`, { headers: { ...headers, accept: "application/json" } });
   if (res.status === 401) throw new AlpacaError("auth", "Alpaca didn't accept the API keys. Check both secrets in Lovable Cloud.");
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -169,6 +184,63 @@ export async function latestTrades(symbols: string[]): Promise<Record<string, Tr
     get<LatestTrades>("/v2/stocks/trades/latest", { symbols: unique.join(","), feed: "iex" }),
   );
   const out: Record<string, Trade> = {};
+  for (const [s, t] of Object.entries(res.trades ?? {})) if (t) out[s] = { p: t.p, t: t.t };
+  return out;
+}
+
+/* ---------- crypto (24/7) ---------- */
+// Crypto trades every minute of every day. Alpaca's crypto prices are free and real time, and work even
+// without API keys (keys, when set, are sent anyway for a higher request limit).
+
+type CryptoBarsPage = { bars: Record<string, CryptoBar[] | undefined> | null; next_page_token: string | null };
+
+async function cryptoBarsPaged(params: Record<string, string | undefined>) {
+  const out: Record<string, CryptoBar[]> = {};
+  let page: string | undefined;
+  for (let i = 0; i < 10; i++) {
+    const res = await get<CryptoBarsPage>(
+      "/v1beta3/crypto/us/bars",
+      { ...params, limit: "10000", page_token: page },
+      "optional",
+    );
+    for (const [sym, list] of Object.entries(res.bars ?? {}))
+      (out[sym] ??= []).push(...(list ?? []).map(({ t, o, h, l, c, v }) => ({ t, o, h, l, c, v })));
+    if (!res.next_page_token) break;
+    page = res.next_page_token;
+  }
+  return out;
+}
+
+export type CryptoRange = "1D" | "1W" | "1M";
+const CRYPTO_RANGES: Record<CryptoRange, { timeframe: string; hours: number; ttl: number }> = {
+  "1D": { timeframe: "5Min", hours: 24, ttl: 20_000 },
+  "1W": { timeframe: "1Hour", hours: 24 * 7, ttl: 60_000 },
+  "1M": { timeframe: "4Hour", hours: 24 * 30, ttl: 5 * 60_000 },
+};
+
+/** Price bars per coin pair (e.g. "BTC/USD") over a recent window. */
+export async function cryptoBars(pairs: string[], range: CryptoRange): Promise<Record<string, CryptoBar[]>> {
+  const unique = [...new Set(pairs)].sort();
+  const { timeframe, hours, ttl } = CRYPTO_RANGES[range];
+  return cached(`crypto-bars:${range}:${unique.join(",")}`, ttl, () =>
+    cryptoBarsPaged({
+      symbols: unique.join(","),
+      timeframe,
+      start: new Date(Date.now() - hours * 3_600_000).toISOString(),
+      sort: "asc",
+    }),
+  );
+}
+
+type CryptoLatest = { trades: Record<string, { p: number; t: string } | undefined> };
+
+/** The most recent trade per coin pair, in real time, any hour of any day. */
+export async function cryptoLatestTrades(pairs: string[]): Promise<Record<string, CryptoTrade>> {
+  const unique = [...new Set(pairs)].sort();
+  const res = await cached(`crypto-trades:${unique.join(",")}`, 5_000, () =>
+    get<CryptoLatest>("/v1beta3/crypto/us/latest/trades", { symbols: unique.join(",") }, "optional"),
+  );
+  const out: Record<string, CryptoTrade> = {};
   for (const [s, t] of Object.entries(res.trades ?? {})) if (t) out[s] = { p: t.p, t: t.t };
   return out;
 }

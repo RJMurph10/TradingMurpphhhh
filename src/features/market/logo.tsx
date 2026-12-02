@@ -7,6 +7,11 @@ const SOURCES = [
   (t: string) => `https://assets.parqet.com/logos/symbol/${t}?format=png`,
 ];
 
+// Coin icons ("BTC/USD" → the Bitcoin logo) from the open-source cryptocurrency-icons set, pinned to one release.
+const COIN_SOURCES = [
+  (t: string) => `https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/${t.split("/")[0]!.toLowerCase()}.png`,
+];
+
 // Tickers whose logos failed this visit, so every table doesn't retry the same broken image.
 const failed = new Map<string, number>();
 
@@ -17,7 +22,10 @@ function hue(ticker: string) {
   return h;
 }
 
-/** A small round company logo, or a colored letter badge when no logo is available. */
+/**
+ * A small round company logo, or a colored letter badge when no logo is available.
+ * Crypto pairs such as "BTC/USD" get the coin's logo.
+ */
 export function StockLogo(props: { ticker: string; size?: number; className?: string }) {
   // Keyed by ticker so switching stocks (e.g. on the research page) starts the lookup fresh.
   return <Logo key={props.ticker.toUpperCase()} {...props} />;
@@ -36,7 +44,8 @@ function Logo({
   const [step, setStep] = useState(() => failed.get(t) ?? 0);
   const style = { width: size, height: size };
 
-  const source = SOURCES[step];
+  const coin = t.includes("/");
+  const source = (coin ? COIN_SOURCES : SOURCES)[step];
   if (!source) {
     const h = hue(t);
     return (
@@ -50,7 +59,7 @@ function Logo({
           color: `oklch(0.9 0.08 ${h})`,
         }}
       >
-        {t.slice(0, t.length > 3 ? 2 : 3)}
+        {coin ? t.split("/")[0]!.slice(0, 3) : t.slice(0, t.length > 3 ? 2 : 3)}
       </span>
     );
   }
