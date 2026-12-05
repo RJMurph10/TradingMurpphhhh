@@ -1,0 +1,75 @@
+name: Research bench
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["research/**", ".github/workflows/research.yml"]
+  pull_request:
+    paths: ["research/**", ".github/workflows/research.yml"]
+  workflow_dispatch:
+    inputs:
+      final:
+        description: "Include the held-out final 18 months (use once per phase)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 22 * * 0"   # Sundays 22:00 UTC: refresh data and the weekly ranked list
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: research } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[test]"
+      - run: pytest -q
+
+  bench:
+    needs: tests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults: { run: { working-directory: research } }
+    env:
+      ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+      ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .
+      - name: Check secrets
+        id: keys
+        run: |
+          if [ -z "$ALPACA_API_KEY_ID" ] || [ -z "$ALPACA_API_SECRET_KEY" ]; then
+            echo "Add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY under Settings > Secrets and variables > Actions." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore this week's data
+        if: steps.keys.outputs.ready == 'true'
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: research/data
+          key: bench-data-${{ steps.keys.outputs.week }}
+      - name: Fetch data (Alpaca, French library, SEC)
+        if: steps.keys.outputs.ready == 'true' && steps.cache.outputs.cache-hit != 'true'
+        run: python -m bench fetch
+      - name: Validate, backtest, rank
+        if: steps.keys.outputs.ready == 'true'
+        run: python -m bench all ${{ inputs.final && '--final' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: steps.keys.outputs.ready == 'true'
+        with:
+          name: bench-reports
+          path: research/reports
+          retention-days: 90
